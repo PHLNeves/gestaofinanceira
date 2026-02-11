@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor de Gastos - Controlo Mensal</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background: #121212; 
+            color: #e0e0e0;
+            padding: 20px; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container { 
+            width: 100%;
+            max-width: 900px; 
+            background: #1e1e1e; 
+            padding: 25px; 
+            border-radius: 12px; 
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5); 
+        }
+        h2 { 
+            text-align: center; 
+            color: #ffffff; 
+            margin-top: 0;
+            margin-bottom: 20px;
+            font-weight: 300;
+            letter-spacing: 1px;
+        }
+
+        /* Estilos de Auth */
+        #auth-screen {
+            max-width: 400px;
+            width: 100%;
+            background: #1e1e1e;
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+        }
+        .auth-tabs { display: flex; margin-bottom: 20px; gap: 10px; }
+        .user-bar {
+            width: 100%;
+            max-width: 900px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 0.8em;
+            color: #888;
+        }
+        .logout-link { color: #f87171; cursor: pointer; text-decoration: underline; }
+
+        .forgot-password {
+            font-size: 0.8em;
+            color: #888;
+            cursor: pointer;
+            text-decoration: underline;
+            margin-top: 10px;
+            display: inline-block;
+        }
+        .forgot-password:hover { color: #fff; }
+
+        /* Navegação por Abas */
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 10px;
+            overflow-x: auto;
+        }
+        .tab-btn {
+            background: transparent;
+            border: none;
+            color: #888;
+            padding: 8px 16px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+            border-radius: 4px;
+            white-space: nowrap;
+        }
+        .tab-btn.active {
+            color: #fff;
+            background: #333;
+        }
+
+        .month-selector {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            background: #252525;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            flex-wrap: wrap;
+        }
+        
+        .month-selector select, .month-selector input {
+            width: auto;
+            padding: 5px 10px;
+            margin: 0;
+            cursor: pointer;
+            background: #2d2d2d;
+            border: 1px solid #444;
+            color: #fff;
+            border-radius: 4px;
+        }
+
+        .month-selector input { width: 80px; }
+
+        .dashboard-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 30px;
+            background: #252525;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #333;
+            flex-wrap: wrap;
+        }
+
+        .chart-section { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 250px; }
+        .chart-container { position: relative; height: 180px; width: 100%; }
+        .evolution-chart-container { width: 100%; height: 180px; margin-top: 15px; padding: 10px; background: #1a1a1a; border-radius: 8px; }
+        .info-section { flex: 1.2; display: flex; flex-direction: column; justify-content: center; min-width: 250px; }
+
+        .resumo { margin-bottom: 15px; text-align: left; }
+        .label-saldo { font-size: 0.9em; color: #888; margin-bottom: 5px; }
+        #display-saldo { font-size: 1.8em; font-weight: bold; display: block; }
+        
+        .saldo-positivo { color: #4ade80; }
+        .saldo-negativo { color: #f87171; }
+        
+        .form-group { display: flex; flex-direction: column; gap: 8px; }
+        .shortcuts { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 5px; }
+
+        .btn-shortcut {
+            background: #333;
+            color: #ccc;
+            font-size: 10px;
+            padding: 4px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            border: 1px solid #444;
+            width: auto;
+            margin: 0;
+        }
+
+        input, select, button { 
+            width: 100%; 
+            padding: 10px; 
+            border: 1px solid #444; 
+            border-radius: 6px; 
+            box-sizing: border-box; 
+            font-size: 14px;
+            background: #2d2d2d;
+            color: #ffffff;
+            margin-bottom: 5px;
+        }
+        
+        button { 
+            background: #27ae60; 
+            color: white; 
+            border: none; 
+            cursor: pointer; 
+            font-weight: bold; 
+            transition: 0.2s;
+        }
+        
+        button:hover { background: #219150; }
+        .btn-invest { background: #3b82f6; }
+        .btn-credit { background: #9b59b6; }
+        .btn-credit:hover { background: #8e44ad; }
+
+        hr { border: 0; border-top: 1px solid #333; margin: 25px 0; }
+        ul { list-style: none; padding: 0; }
+        li { 
+            background: #252525; 
+            border: 1px solid #333;
+            margin-bottom: 8px;
+            padding: 12px 15px; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center;
+            border-radius: 6px;
+        }
+        
+        .info-item { display: flex; flex-direction: column; }
+        .desc-text { font-weight: 500; color: #ffffff; }
+        .tag { 
+            font-size: 0.65em; 
+            padding: 2px 6px; 
+            border-radius: 4px; 
+            background: #3d3d3d; 
+            color: #aaa;
+            text-transform: uppercase;
+            margin-top: 4px;
+            display: inline-block;
+            width: fit-content;
+        }
+        
+        .valor-container { display: flex; align-items: center; }
+        .btn-delete { background: transparent; color: #555; width: 24px; border: none; cursor: pointer; }
+        .btn-delete:hover { color: #f87171; }
+
+        #toast {
+            visibility: hidden;
+            min-width: 200px;
+            background-color: #f87171;
+            color: #fff;
+            text-align: center;
+            border-radius: 4px;
+            padding: 10px;
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+        }
+        #toast.show { visibility: visible; }
+        #toast.success { background-color: #4ade80; }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<!-- TELA DE AUTH -->
+<div id="auth-screen">
+    <h2 id="auth-title">Entrar</h2>
+    <div class="auth-tabs">
+        <button class="tab-btn active" id="btn-login-tab" onclick="setAuthMode('login')">Login</button>
+        <button class="tab-btn" id="btn-register-tab" onclick="setAuthMode('register')">Cadastro</button>
+    </div>
+    <input type="email" id="auth-email" placeholder="E-mail">
+    <input type="password" id="auth-password" placeholder="Senha">
+    <button id="auth-main-btn" onclick="handleAuth()">Entrar</button>
+    <div id="login-extra-options">
+        <span class="forgot-password" onclick="resetPassword()">Esqueci minha senha</span>
+    </div>
+    <p id="auth-error" style="color: #f87171; font-size: 0.8em; margin-top: 10px;"></p>
+</div>
+
+<!-- APP CONTENT -->
+<div class="user-bar hidden" id="user-bar">
+    <span id="user-email-display"></span>
+    <span class="logout-link" onclick="logout()">Sair da conta</span>
+</div>
+
+<div class="container hidden" id="app-container">
+    <h2>Gestão Financeira</h2>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('caixa')">Fluxo mensal</button>
+        <button class="tab-btn" onclick="switchTab('cartao')">Cartão de Crédito</button>
+        <button class="tab-btn" onclick="switchTab('investimentos')">Investimentos</button>
+    </div>
+
+    <div class="month-selector" id="month-area">
+        <label>Mês:</label>
+        <select id="mes-filtro" onchange="atualizarInterface()">
+            <option value="0">Janeiro</option><option value="1">Fevereiro</option><option value="2">Março</option><option value="3">Abril</option><option value="4">Maio</option><option value="5">Junho</option><option value="6">Julho</option><option value="7">Agosto</option><option value="8">Setembro</option><option value="9">Outubro</option><option value="10">Novembro</option><option value="11">Dezembro</option>
+        </select>
+        <label>Ano:</label>
+        <input type="number" id="ano-filtro" oninput="atualizarInterface()">
+    </div>
+    
+    <div class="dashboard-top">
+        <div class="chart-section">
+            <div class="chart-container"><canvas id="financeChart"></canvas></div>
+        </div>
+
+        <div class="info-section">
+            <div class="resumo">
+                <div id="cartao-selector-area" class="hidden" style="margin-bottom: 5px;">
+                    <select id="filtro-cartao-nome" onchange="atualizarInterface()" style="padding: 2px; font-size: 11px;">
+                        <option value="todos">Todos os Cartões</option>
+                    </select>
+                </div>
+                <span class="label-saldo" id="label-contexto">Saldo Disponível</span>
+                <span id="display-saldo">R$ 0,00</span>
+            </div>
+
+            <div class="form-group" id="form-caixa">
+                <div class="shortcuts">
+                    <button class="btn-shortcut" onclick="usarAtalho('Salário', 'receita')">Salário</button>
+                    <button class="btn-shortcut" onclick="usarAtalho('Aluguel', 'fixo')">Aluguel</button>
+                    <button class="btn-shortcut" onclick="usarAtalho('Luz/Net', 'fixo')">Fixas</button>
+                </div>
+                <input type="text" id="desc" placeholder="Descrição">
+                <div style="display: flex; gap: 5px;">
+                    <input type="number" id="valor" step="0.01" placeholder="R$">
+                    <select id="tipo">
+                        <option value="receita">Entrada</option>
+                        <option value="fixo">Saída Fixa</option>
+                        <option value="flutuante">Saída Variável</option>
+                    </select>
+                </div>
+                <button onclick="adicionarItem('caixa')">Concluir</button>
+            </div>
+
+            <div class="form-group hidden" id="form-cartao">
+                <input type="text" id="desc-cartao" placeholder="O que você comprou?">
+                <select id="nome-cartao" onchange="toggleNovoBanco()">
+                    <option value="Nubank">Nubank</option>
+                    <option value="C6">C6 Bank</option>
+                    <option value="Inter">Inter</option>
+                    <option value="novo">Outro (Adicionar Novo)</option>
+                </select>
+                <input type="text" id="novo-banco-nome" placeholder="Digite o nome do banco" class="hidden">
+                <div style="display: flex; gap: 5px;">
+                    <input type="number" id="valor-cartao" step="0.01" placeholder="Valor Total">
+                    <input type="number" id="parcelas-cartao" placeholder="X vezes" min="1" value="1" style="width: 100px;">
+                </div>
+                <button class="btn-credit" onclick="adicionarItem('cartao')">Lançar no Cartão</button>
+            </div>
+
+            <div class="form-group hidden" id="form-invest">
+                <input type="text" id="desc-invest" placeholder="Nome do Ativo">
+                <div style="display: flex; gap: 5px;">
+                    <input type="number" id="valor-invest" step="0.01" placeholder="Valor">
+                    <select id="tipo-invest">
+                        <option value="aplicacao">Aplicação</option>
+                        <option value="resgate">Resgate</option>
+                        <option value="atualizacao">Atualizar Saldo</option>
+                    </select>
+                </div>
+                <button class="btn-invest" onclick="adicionarItem('invest')">Salvar no Portfólio</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="evolution-container" class="evolution-chart-container hidden">
+        <canvas id="evolutionChart"></canvas>
+    </div>
+
+    <hr>
+    <div id="lista-header" style="margin-bottom: 10px; font-size: 0.9em; color: #888;"></div>
+    <ul id="lista-transacoes"></ul>
+</div>
+
+<div id="toast">Preencha corretamente!</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
+    import { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, updateDoc } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyAJxxOKDEv2FNdbwI3KhciVe7fvGfILLSc",
+        authDomain: "controle-financeiro-dd7c0.firebaseapp.com",
+        projectId: "controle-financeiro-dd7c0",
+        storageBucket: "controle-financeiro-dd7c0.firebasestorage.app",
+        messagingSenderId: "756151041225",
+        appId: "1:756151041225:web:6399a99dee8313c99be118",
+        measurementId: "G-NF5S507VVH"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const appIdStr = "controle-financeiro-app";
+
+    let transacoes = [];
+    let abaAtual = 'caixa';
+    let myChart = null;
+    let myEvolutionChart = null;
+    let authMode = 'login';
+    let userId = null;
+    let unsubscribeFirestore = null;
+
+    window.setAuthMode = (mode) => {
+        authMode = mode;
+        document.getElementById('auth-title').innerText = mode === 'login' ? 'Entrar' : 'Criar Conta';
+        document.getElementById('auth-main-btn').innerText = mode === 'login' ? 'Entrar' : 'Cadastrar';
+        document.getElementById('btn-login-tab').classList.toggle('active', mode === 'login');
+        document.getElementById('btn-register-tab').classList.toggle('active', mode === 'register');
+        document.getElementById('login-extra-options').classList.toggle('hidden', mode !== 'login');
+    };
+
+    window.handleAuth = async () => {
+        const email = document.getElementById('auth-email').value;
+        const pass = document.getElementById('auth-password').value;
+        const errorDiv = document.getElementById('auth-error');
+        errorDiv.innerText = "";
+        try {
+            if (authMode === 'login') await signInWithEmailAndPassword(auth, email, pass);
+            else await createUserWithEmailAndPassword(auth, email, pass);
+        } catch (e) { errorDiv.innerText = "Erro: " + e.message; }
+    };
+
+    window.resetPassword = async () => {
+        const email = document.getElementById('auth-email').value;
+        const errorDiv = document.getElementById('auth-error');
+        if (!email) {
+            errorDiv.innerText = "Digite seu e-mail para redefinir a senha.";
+            return;
+        }
+        try {
+            await sendPasswordResetEmail(auth, email);
+            mostrarToast("E-mail de redefinição enviado!", true);
+            errorDiv.innerText = "";
+        } catch (e) {
+            errorDiv.innerText = "Erro ao enviar e-mail: " + e.message;
+        }
+    };
+
+    window.logout = () => { if (unsubscribeFirestore) unsubscribeFirestore(); signOut(auth); };
+
+    onAuthStateChanged(auth, (user) => {
+        if (user) {
+            userId = user.uid;
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('app-container').classList.remove('hidden');
+            document.getElementById('user-bar').classList.remove('hidden');
+            document.getElementById('user-email-display').innerText = user.email;
+            iniciarSincronizacao();
+        } else {
+            userId = null;
+            document.getElementById('auth-screen').classList.remove('hidden');
+            document.getElementById('app-container').classList.add('hidden');
+            document.getElementById('user-bar').classList.add('hidden');
+        }
+    });
+
+    function iniciarSincronizacao() {
+        if (!userId) return;
+        const colRef = collection(db, 'artifacts', appIdStr, 'users', userId, 'transacoes');
+        unsubscribeFirestore = onSnapshot(colRef, (snapshot) => {
+            transacoes = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+            atualizarInterface();
+        }, (err) => console.error(err));
+    }
+
+    window.onload = () => {
+        const hoje = new Date();
+        document.getElementById('mes-filtro').value = hoje.getMonth();
+        document.getElementById('ano-filtro').value = hoje.getFullYear();
+    };
+
+    window.toggleNovoBanco = () => {
+        const select = document.getElementById('nome-cartao');
+        const input = document.getElementById('novo-banco-nome');
+        input.classList.toggle('hidden', select.value !== 'novo');
+        if (select.value === 'novo') input.focus();
+    };
+
+    window.switchTab = (tab) => {
+        abaAtual = tab;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        const btns = document.querySelectorAll(`.tab-btn`);
+        btns.forEach(btn => {
+            if (btn.innerText.toLowerCase().includes(tab.toLowerCase())) btn.classList.add('active');
+            if (tab === 'investimentos' && btn.innerText.toLowerCase().includes('invest')) btn.classList.add('active');
+        });
+        
+        document.getElementById('form-caixa').classList.toggle('hidden', tab !== 'caixa');
+        document.getElementById('form-cartao').classList.toggle('hidden', tab !== 'cartao');
+        document.getElementById('form-invest').classList.toggle('hidden', tab !== 'investimentos');
+        
+        document.getElementById('cartao-selector-area').classList.toggle('hidden', tab !== 'cartao');
+        document.getElementById('evolution-container').classList.toggle('hidden', tab !== 'investimentos');
+        document.getElementById('month-area').classList.toggle('hidden', tab === 'investimentos');
+        
+        document.getElementById('label-contexto').innerText = tab === 'caixa' ? 'Saldo Disponível' : (tab === 'cartao' ? 'Fatura Estimada' : 'Patrimônio Total');
+        atualizarInterface();
+    };
+
+    window.usarAtalho = (desc, tipo) => {
+        document.getElementById('desc').value = desc;
+        document.getElementById('tipo').value = tipo;
+        document.getElementById('valor').focus();
+    };
+
+    window.adicionarItem = async (origem) => {
+        if (!userId) return;
+        const mesF = parseInt(document.getElementById('mes-filtro').value);
+        const anoF = parseInt(document.getElementById('ano-filtro').value);
+        const colRef = collection(db, 'artifacts', appIdStr, 'users', userId, 'transacoes');
+
+        try {
+            if(origem === 'caixa') {
+                const desc = document.getElementById('desc').value;
+                const valor = parseFloat(document.getElementById('valor').value);
+                const tipo = document.getElementById('tipo').value;
+                if (!desc || isNaN(valor) || valor <= 0) { mostrarToast(); return; }
+                await addDoc(colRef, { desc, valor, tipo, aba: 'caixa', mes: mesF, ano: anoF, ts: Date.now() });
+            } 
+            else if (origem === 'cartao') {
+                const desc = document.getElementById('desc-cartao').value;
+                let cartao = document.getElementById('nome-cartao').value;
+                if (cartao === 'novo') {
+                    cartao = document.getElementById('novo-banco-nome').value.trim();
+                }
+                const valorTotal = parseFloat(document.getElementById('valor-cartao').value);
+                const parcelas = parseInt(document.getElementById('parcelas-cartao').value);
+                
+                if (!desc || !cartao || isNaN(valorTotal) || isNaN(parcelas) || parcelas < 1) { mostrarToast(); return; }
+                
+                const valorParcela = valorTotal / parcelas;
+                const compraId = crypto.randomUUID();
+
+                for(let i = 0; i < parcelas; i++) {
+                    let m = mesF + i;
+                    let a = anoF;
+                    while(m > 11) { m -= 12; a++; }
+                    
+                    await addDoc(colRef, { 
+                        desc: `${desc} (${i+1}/${parcelas})`, 
+                        cartao: cartao,
+                        valor: valorParcela, 
+                        tipo: 'cartao', 
+                        aba: 'cartao', 
+                        mes: m, 
+                        ano: a, 
+                        ts: Date.now(),
+                        compraId: compraId 
+                    });
+                }
+                document.getElementById('novo-banco-nome').classList.add('hidden');
+            }
+            else {
+                const desc = document.getElementById('desc-invest').value;
+                const valor = parseFloat(document.getElementById('valor-invest').value);
+                const tipo = document.getElementById('tipo-invest').value;
+                if (!desc || isNaN(valor) || valor <= 0) { mostrarToast(); return; }
+
+                if (tipo === 'aplicacao' || tipo === 'resgate') {
+                    await addDoc(colRef, { desc: `[Mov] ${desc}`, valor, tipo, aba: 'caixa_invest', mes: mesF, ano: anoF, ts: Date.now() });
+                }
+
+                const exist = transacoes.find(t => t.aba === 'invest' && t.desc.toLowerCase() === desc.toLowerCase());
+                if (exist) {
+                    let novoV = exist.valor;
+                    if (tipo === 'aplicacao') novoV += valor;
+                    else if (tipo === 'resgate') novoV -= valor;
+                    else novoV = valor;
+                    await updateDoc(doc(db, 'artifacts', appIdStr, 'users', userId, 'transacoes', exist.id), { valor: Math.max(0, novoV) });
+                } else {
+                    await addDoc(colRef, { desc, valor, tipo: 'ativo', aba: 'invest', mes: -1, ano: -1, ts: Date.now() });
+                }
+            }
+            document.querySelectorAll('input').forEach(i => i.value = (i.id === 'parcelas-cartao' ? "1" : ""));
+        } catch (e) { console.error(e); }
+    };
+
+    window.removerItem = async (id) => {
+        if (!userId) return;
+        try { await deleteDoc(doc(db, 'artifacts', appIdStr, 'users', userId, 'transacoes', id)); } catch (e) { console.error(e); }
+    };
+
+    window.atualizarInterface = function() {
+        const lista = document.getElementById('lista-transacoes');
+        const header = document.getElementById('lista-header');
+        const displaySaldo = document.getElementById('display-saldo');
+        const mes = parseInt(document.getElementById('mes-filtro').value);
+        const ano = parseInt(document.getElementById('ano-filtro').value);
+        
+        const filtroCartaoSelect = document.getElementById('filtro-cartao-nome');
+        const formCartaoSelect = document.getElementById('nome-cartao');
+        const valorFiltroAtual = filtroCartaoSelect.value;
+        const valorFormAtual = formCartaoSelect.value;
+
+        lista.innerHTML = "";
+        let totais = { receita: 0, fixo: 0, flutuante: 0, aplicacao: 0, resgate: 0, ativos: 0, cartaoTotal: 0, cartoesNaCaixa: 0 };
+
+        const bancosPadrao = ["Nubank", "C6", "Inter"];
+        const cartoesUsados = [...new Set(transacoes.filter(t => t.aba === 'cartao').map(t => t.cartao))];
+        const todosBancos = [...new Set([...bancosPadrao, ...cartoesUsados])].sort();
+
+        filtroCartaoSelect.innerHTML = '<option value="todos">Todos os Cartões</option>';
+        todosBancos.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c; opt.innerText = c;
+            filtroCartaoSelect.appendChild(opt);
+        });
+        if ([...filtroCartaoSelect.options].some(o => o.value === valorFiltroAtual)) filtroCartaoSelect.value = valorFiltroAtual;
+
+        formCartaoSelect.innerHTML = '';
+        todosBancos.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c; opt.innerText = c;
+            formCartaoSelect.appendChild(opt);
+        });
+        const optNovo = document.createElement('option');
+        optNovo.value = 'novo'; optNovo.innerText = 'Outro (Adicionar Novo)';
+        formCartaoSelect.appendChild(optNovo);
+        if ([...formCartaoSelect.options].some(o => o.value === valorFormAtual)) formCartaoSelect.value = valorFormAtual;
+
+        if (abaAtual === 'caixa') {
+            header.innerText = "Movimentações de Caixa (Dinheiro, Débito e Cartões)";
+            
+            let mesAnterior = mes - 1;
+            let anoAnterior = ano;
+            if (mesAnterior < 0) { mesAnterior = 11; anoAnterior--; }
+            
+            const transAnteriores = transacoes.filter(t => (t.aba === 'caixa' || t.aba === 'caixa_invest' || t.aba === 'cartao') && t.mes === mesAnterior && t.ano === anoAnterior);
+            let saldoAnt = 0;
+            transAnteriores.forEach(t => {
+                if (t.tipo === 'receita' || t.tipo === 'resgate') saldoAnt += t.valor;
+                else if (t.tipo === 'fixo' || t.tipo === 'flutuante' || t.tipo === 'aplicacao' || t.tipo === 'cartao') saldoAnt -= t.valor;
+            });
+
+            if (saldoAnt > 0) {
+                totais.receita += saldoAnt;
+                const bonusItem = { desc: "Saldo do Mês Anterior", valor: saldoAnt, tipo: "receita", aba: "extra", ts: 0 };
+                renderItem(bonusItem, lista);
+            }
+
+            const filtrar = transacoes.filter(t => (t.aba === 'caixa' || t.aba === 'caixa_invest' || t.aba === 'cartao') && t.mes === mes && t.ano === ano);
+            
+            filtrar.forEach(t => { 
+                if(t.tipo === 'cartao') totais.cartoesNaCaixa += t.valor; 
+                else if(totais.hasOwnProperty(t.tipo)) totais[t.tipo] += t.valor; 
+            });
+
+            filtrar.sort((a,b) => b.ts - a.ts).forEach(t => renderItem(t, lista));
+            const saldo = (totais.receita + totais.resgate) - (totais.fixo + totais.flutuante + totais.aplicacao + totais.cartoesNaCaixa);
+            displaySaldo.innerHTML = `R$ ${saldo.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`;
+            displaySaldo.className = saldo >= 0 ? 'saldo-positivo' : 'saldo-negativo';
+
+        } else if (abaAtual === 'cartao') {
+            header.innerText = "Detalhamento de Fatura";
+            let filtrar = transacoes.filter(t => t.aba === 'cartao' && t.mes === mes && t.ano === ano);
+            if (filtroCartaoSelect.value !== 'todos') filtrar = filtrar.filter(t => t.cartao === filtroCartaoSelect.value);
+
+            filtrar.forEach(t => totais.cartaoTotal += t.valor);
+            filtrar.sort((a,b) => b.ts - a.ts).forEach(t => renderItem(t, lista));
+            displaySaldo.innerHTML = `R$ ${totais.cartaoTotal.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`;
+            displaySaldo.className = 'saldo-negativo';
+
+            const porCartao = {};
+            filtrar.forEach(t => porCartao[t.cartao] = (porCartao[t.cartao] || 0) + t.valor);
+            totais.labelsCartao = Object.keys(porCartao);
+            totais.dadosCartao = Object.values(porCartao);
+
+        } else {
+            header.innerText = "Carteira Global";
+            const ativos = transacoes.filter(t => t.aba === 'invest');
+            
+            const ativosAgrupados = {};
+            ativos.forEach(t => {
+                const nomeNormalizado = t.desc.trim();
+                if (!ativosAgrupados[nomeNormalizado]) {
+                    ativosAgrupados[nomeNormalizado] = { ...t, ids: [t.id], valor: 0 };
+                } else {
+                    ativosAgrupados[nomeNormalizado].ids.push(t.id);
+                }
+                ativosAgrupados[nomeNormalizado].valor += t.valor;
+                totais.ativos += t.valor;
+            });
+
+            const listaAgrupada = Object.values(ativosAgrupados).sort((a, b) => b.valor - a.valor);
+            
+            listaAgrupada.forEach(t => {
+                renderItem(t, lista);
+            });
+
+            displaySaldo.innerHTML = `R$ ${totais.ativos.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`;
+            displaySaldo.className = 'saldo-positivo';
+            totais.composicao = listaAgrupada.map(a => a.valor);
+            totais.labelsAtivos = listaAgrupada.map(a => a.desc);
+            totais.evolucao = calcularEvolucao();
+        }
+        atualizarGrafico(totais);
+    };
+
+    function calcularEvolucao() {
+        const anos = [...new Set(transacoes.filter(t => t.ano !== -1).map(t => t.ano))].sort();
+        if(!anos.length) return { labels: [], valores: [] };
+        let labels = [], valores = [], acum = 0;
+        const meses = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+        anos.forEach(a => {
+            for(let m=0; m<12; m++) {
+                const movs = transacoes.filter(t => t.aba === 'caixa_invest' && t.ano === a && t.mes === m);
+                movs.forEach(t => { if(t.tipo === 'aplicacao') acum += t.valor; if(t.tipo === 'resgate') acum -= t.valor; });
+                if(acum > 0 || transacoes.some(t => t.ano === a && t.mes === m)) { 
+                    labels.push(`${meses[m]}/${a}`); 
+                    valores.push(acum); 
+                }
+            }
+        });
+        return { labels: labels.slice(-12), valores: valores.slice(-12) };
+    }
+
+    function renderItem(t, lista) {
+        const li = document.createElement('li');
+        let cor = t.tipo === 'receita' || t.tipo === 'resgate' || t.tipo === 'ativo' ? '#4ade80' : '#f87171';
+        if(t.tipo === 'ativo') cor = '#3b82f6';
+        if(t.aba === 'cartao') cor = '#9b59b6';
+        let sinal = t.tipo === 'receita' || t.tipo === 'resgate' ? '+' : (t.tipo === 'ativo' ? '' : '-');
+        
+        const infoExtra = t.cartao ? `<span class="tag" style="background:#9b59b6; color:#fff">${t.cartao}</span>` : `<span class="tag">${t.tipo}</span>`;
+
+        const idParaDeletar = t.ids ? t.ids[0] : t.id;
+
+        li.innerHTML = `
+            <div class="info-item">
+                <span class="desc-text">${t.desc}</span>
+                ${infoExtra}
+            </div>
+            <div class="valor-container">
+                <span style="color: ${cor}; font-weight: bold;">${sinal} R$ ${t.valor.toLocaleString('pt-BR', {minimumFractionDigits: 2})}</span>
+                ${t.ts !== 0 ? `<button class="btn-delete" onclick="removerItem('${idParaDeletar}')">✕</button>` : ''}
+            </div>`;
+        lista.appendChild(li);
+    }
+
+    function atualizarGrafico(totais) {
+        const ctx = document.getElementById('financeChart').getContext('2d');
+        let l, d, c, type;
+        
+        if (abaAtual === 'caixa') {
+            type = 'bar';
+            l = ['Entradas', 'Saídas', 'Cartões'];
+            d = [totais.receita + totais.resgate, totais.fixo + totais.flutuante + totais.aplicacao, totais.cartoesNaCaixa];
+            c = ['#4ade80', '#f87171', '#9b59b6'];
+        } else if (abaAtual === 'cartao') {
+            type = 'bar';
+            l = totais.labelsCartao && totais.labelsCartao.length ? totais.labelsCartao : ['Nenhum'];
+            d = totais.dadosCartao && totais.dadosCartao.length ? totais.dadosCartao : [0];
+            c = ['#9b59b6', '#8e44ad', '#3498db', '#e67e22', '#2ecc71'];
+        } else {
+            type = 'doughnut';
+            l = totais.labelsAtivos && totais.labelsAtivos.length ? totais.labelsAtivos : ['Vazio'];
+            d = totais.composicao && totais.composicao.length ? totais.composicao : [0];
+            c = ['#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981'];
+        }
+
+        const barOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: { beginAtZero: true, grid: { color: '#2a2a2a' }, ticks: { color: '#888', font: { size: 10 } } },
+                x: { grid: { display: false }, ticks: { color: '#888', font: { size: 10 } } }
+            }
+        };
+        
+        const doughnutOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { color: '#888', font: { size: 10 } } } },
+            cutout: '70%'
+        };
+
+        if (myChart) { 
+            if (myChart.config.type !== type) {
+                myChart.destroy();
+                myChart = new Chart(ctx, { 
+                    type: type, 
+                    data: { labels: l, datasets: [{ data: d, backgroundColor: c, borderRadius: type === 'bar' ? 4 : 0 }] }, 
+                    options: type === 'bar' ? barOptions : doughnutOptions
+                });
+            } else {
+                myChart.data.labels = l; 
+                myChart.data.datasets[0].data = d; 
+                myChart.data.datasets[0].backgroundColor = c; 
+                myChart.options = type === 'bar' ? barOptions : doughnutOptions;
+                myChart.update(); 
+            }
+        } else { 
+            myChart = new Chart(ctx, { 
+                type: type, 
+                data: { labels: l, datasets: [{ data: d, backgroundColor: c, borderRadius: type === 'bar' ? 4 : 0 }] }, 
+                options: type === 'bar' ? barOptions : doughnutOptions
+            }); 
+        }
+
+        if (abaAtual === 'investimentos') {
+            const ctxEv = document.getElementById('evolutionChart').getContext('2d');
+            const evData = totais.evolucao || { labels: [], valores: [] };
+            if (myEvolutionChart) { 
+                myEvolutionChart.data.labels = evData.labels; 
+                myEvolutionChart.data.datasets[0].data = evData.valores; 
+                myEvolutionChart.update(); 
+            } else { 
+                myEvolutionChart = new Chart(ctxEv, { 
+                    type: 'bar', 
+                    data: { labels: evData.labels, datasets: [{ label: 'Total', data: evData.valores, backgroundColor: '#3b82f6', borderRadius: 4 }] }, 
+                    options: barOptions 
+                }); 
+            }
+        }
+    }
+
+    function mostrarToast(msg = "Preencha corretamente!", success = false) { 
+        const x = document.getElementById("toast"); 
+        x.innerText = msg;
+        x.className = success ? "show success" : "show"; 
+        setTimeout(() => x.className = "", 3000); 
+    }
+</script>
+</body>
+</html>

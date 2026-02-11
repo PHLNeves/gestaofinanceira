@@ -42,6 +42,21 @@
             text-align: center;
         }
         .auth-tabs { display: flex; margin-bottom: 20px; gap: 10px; }
+        .password-container { position: relative; width: 100%; margin-bottom: 5px; }
+        .toggle-password {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: #888;
+            cursor: pointer;
+            width: auto;
+            padding: 0;
+            font-size: 12px;
+            margin: 0;
+        }
         .user-bar {
             width: 100%;
             max-width: 900px;
@@ -242,7 +257,10 @@
         <button class="tab-btn" id="btn-register-tab" onclick="setAuthMode('register')">Cadastro</button>
     </div>
     <input type="email" id="auth-email" placeholder="E-mail">
-    <input type="password" id="auth-password" placeholder="Senha">
+    <div class="password-container">
+        <input type="password" id="auth-password" placeholder="Senha">
+        <button type="button" class="toggle-password" onclick="togglePasswordVisibility()">Ver</button>
+    </div>
     <button id="auth-main-btn" onclick="handleAuth()">Entrar</button>
     <div id="login-extra-options">
         <span class="forgot-password" onclick="resetPassword()">Esqueci minha senha</span>
@@ -305,6 +323,11 @@
                         <option value="flutuante">Saída Variável</option>
                     </select>
                 </div>
+                <div style="display: flex; align-items: center; gap: 5px;">
+                    <span style="font-size: 11px; color: #888; white-space: nowrap;">Repetir por:</span>
+                    <input type="number" id="meses-caixa" min="1" value="1" placeholder="Meses" style="margin: 0;">
+                    <span style="font-size: 11px; color: #888;">meses</span>
+                </div>
                 <button onclick="adicionarItem('caixa')">Concluir</button>
             </div>
 
@@ -351,9 +374,9 @@
 <div id="toast">Preencha corretamente!</div>
 
 <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js";
-    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
-    import { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, updateDoc } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { initializeFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, updateDoc, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const firebaseConfig = {
         apiKey: "AIzaSyAJxxOKDEv2FNdbwI3KhciVe7fvGfILLSc",
@@ -367,7 +390,13 @@
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    const db = getFirestore(app);
+    
+    // Forçar Long Polling para garantir conectividade em ambientes restritos
+    const db = initializeFirestore(app, {
+        experimentalForceLongPolling: true,
+        useFetchStreams: false
+    });
+
     const appIdStr = "controle-financeiro-app";
 
     let transacoes = [];
@@ -377,6 +406,18 @@
     let authMode = 'login';
     let userId = null;
     let unsubscribeFirestore = null;
+
+    window.togglePasswordVisibility = () => {
+        const passInput = document.getElementById('auth-password');
+        const btn = document.querySelector('.toggle-password');
+        if (passInput.type === 'password') {
+            passInput.type = 'text';
+            btn.innerText = 'Ocultar';
+        } else {
+            passInput.type = 'password';
+            btn.innerText = 'Ver';
+        }
+    };
 
     window.setAuthMode = (mode) => {
         authMode = mode;
@@ -492,8 +533,28 @@
                 const desc = document.getElementById('desc').value;
                 const valor = parseFloat(document.getElementById('valor').value);
                 const tipo = document.getElementById('tipo').value;
+                const mesesRepetir = parseInt(document.getElementById('meses-caixa').value) || 1;
+                
                 if (!desc || isNaN(valor) || valor <= 0) { mostrarToast(); return; }
-                await addDoc(colRef, { desc, valor, tipo, aba: 'caixa', mes: mesF, ano: anoF, ts: Date.now() });
+
+                const batch = writeBatch(db);
+                for(let i = 0; i < mesesRepetir; i++) {
+                    let m = mesF + i;
+                    let a = anoF;
+                    while(m > 11) { m -= 12; a++; }
+                    
+                    const newDocRef = doc(colRef);
+                    batch.set(newDocRef, { 
+                        desc: desc, 
+                        valor: valor, 
+                        tipo: tipo, 
+                        aba: 'caixa', 
+                        mes: m, 
+                        ano: a, 
+                        ts: Date.now() + i // Garantir ordenação por ts se forem no mesmo momento
+                    });
+                }
+                await batch.commit();
             } 
             else if (origem === 'cartao') {
                 const desc = document.getElementById('desc-cartao').value;
@@ -507,25 +568,26 @@
                 if (!desc || !cartao || isNaN(valorTotal) || isNaN(parcelas) || parcelas < 1) { mostrarToast(); return; }
                 
                 const valorParcela = valorTotal / parcelas;
-                const compraId = crypto.randomUUID();
+                const batch = writeBatch(db);
 
                 for(let i = 0; i < parcelas; i++) {
                     let m = mesF + i;
                     let a = anoF;
                     while(m > 11) { m -= 12; a++; }
                     
-                    await addDoc(colRef, { 
-                        desc: `${desc} (${i+1}/${parcelas})`, 
+                    const newDocRef = doc(colRef);
+                    batch.set(newDocRef, { 
+                        desc: parcelas > 1 ? `${desc} (${i+1}/${parcelas})` : desc, 
                         cartao: cartao,
                         valor: valorParcela, 
                         tipo: 'cartao', 
                         aba: 'cartao', 
                         mes: m, 
                         ano: a, 
-                        ts: Date.now(),
-                        compraId: compraId 
+                        ts: Date.now() + i
                     });
                 }
+                await batch.commit();
                 document.getElementById('novo-banco-nome').classList.add('hidden');
             }
             else {
@@ -549,8 +611,17 @@
                     await addDoc(colRef, { desc, valor, tipo: 'ativo', aba: 'invest', mes: -1, ano: -1, ts: Date.now() });
                 }
             }
-            document.querySelectorAll('input').forEach(i => i.value = (i.id === 'parcelas-cartao' ? "1" : ""));
-        } catch (e) { console.error(e); }
+            // Resetar formulários
+            document.getElementById('desc').value = "";
+            document.getElementById('valor').value = "";
+            document.getElementById('meses-caixa').value = "1";
+            document.getElementById('desc-cartao').value = "";
+            document.getElementById('valor-cartao').value = "";
+            document.getElementById('parcelas-cartao').value = "1";
+            document.getElementById('desc-invest').value = "";
+            document.getElementById('valor-invest').value = "";
+            mostrarToast("Lançado com sucesso!", true);
+        } catch (e) { console.error(e); mostrarToast("Erro ao salvar."); }
     };
 
     window.removerItem = async (id) => {
